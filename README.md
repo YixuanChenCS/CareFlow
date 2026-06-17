@@ -85,7 +85,7 @@ CareFlow/
 3. Protected patient requests go through `api-gateway`.
 4. Gateway validates the JWT by calling `auth-service`.
 5. `patient-service` handles CRUD operations.
-6. `patient-service` publishes patient events to Kafka and calls `billing-service` over gRPC.
+6. `patient-service` publishes `patient.created` and `patient.updated` events to Kafka and calls `billing-service` over gRPC.
 7. `appointment-service` and `analytics-service` consume patient events from Kafka.
 
 ## Prerequisites
@@ -213,5 +213,4 @@ Prometheus config is available under `monitoring/`.
 - If integration tests return `401`, restart the stack and verify `auth-service` is running under the `local` profile.
 - If ports are already occupied, run `bash scripts/stop-local.sh` and retry.
 - If Docker services are not available, make sure Docker Desktop is running.
-
 

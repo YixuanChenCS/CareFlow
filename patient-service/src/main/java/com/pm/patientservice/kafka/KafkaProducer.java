@@ -11,6 +11,8 @@ import patient.events.PatientEvent;
 @Component
 public class KafkaProducer {
 
+    private static final String PATIENT_CREATED_TOPIC = "patient.created";
+    private static final String PATIENT_UPDATED_TOPIC = "patient.updated";
     private static final Logger log = LoggerFactory.getLogger(KafkaProducer.class);
     private final KafkaTemplate<String, byte[]> kafkaTemplate;
 
@@ -18,7 +20,7 @@ public class KafkaProducer {
         this.kafkaTemplate = kafkaTemplate;
     }
 
-    public void sendEvent(Patient patient) {
+    public void sendPatientCreatedEvent(Patient patient) {
         PatientEvent event = PatientEvent.newBuilder().setPatientId(patient.getId().toString())
                 .setName(patient.getName())
                 .setEmail(patient.getEmail())
@@ -26,9 +28,23 @@ public class KafkaProducer {
                 .build();
 
         try {
-            kafkaTemplate.send("patient", event.toByteArray());
+            kafkaTemplate.send(PATIENT_CREATED_TOPIC, event.toByteArray());
         } catch (Exception e) {
             log.error("Error sending PatientCreated event: {}", event);
+        }
+    }
+
+    public void sendPatientUpdatedEvent(Patient patient) {
+        PatientEvent event = PatientEvent.newBuilder().setPatientId(patient.getId().toString())
+                .setName(patient.getName())
+                .setEmail(patient.getEmail())
+                .setEventType("PATIENT_UPDATED")
+                .build();
+
+        try {
+            kafkaTemplate.send(PATIENT_UPDATED_TOPIC, event.toByteArray());
+        } catch (Exception e) {
+            log.error("Error sending PatientUpdated event: {}", event);
         }
     }
 
