@@ -23,7 +23,12 @@
 hs_err_pid*
 replay_pid*
 
+.DS_Store
+target/
 .idea/
 patient-management.iml
 /infrastructure/cdk.out/
 *.cdk.out/
+logs/
+.pids/
+.env.local

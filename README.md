@@ -1,255 +1,217 @@
-# Patient Management System
+# CareFlow
 
-A comprehensive, microservices-based patient management system built with Spring Boot, featuring event-driven architecture, cloud-native deployment, and modern software engineering practices.
+CareFlow is a microservices-based patient management demo system built with Spring Boot. It combines authentication, patient records, appointment scheduling, API gateway routing, Kafka-based event flow, gRPC communication, and a small local infrastructure setup for end-to-end development.
 
-## 🏗️ Architecture Overview
+This repository is organized as multiple independent Maven modules rather than a single root multi-module build. Each service has its own Maven Wrapper, so commands should be run from the corresponding module directory.
 
-This system follows a **microservices architecture** pattern with the following key characteristics:
+## Overview
 
-- **Event-driven communication** via Apache Kafka
-- **Synchronous communication** via REST APIs and gRPC
-- **Cloud-native deployment** with AWS CDK infrastructure
-- **Containerized services** using Docker
-- **Resilient design** with circuit breakers and retry mechanisms
+CareFlow includes:
 
-## 🚀 Services
+- `auth-service`: issues and validates JWT tokens
+- `patient-service`: manages patient records and publishes patient-related events
+- `billing-service`: exposes a gRPC endpoint used by `patient-service`
+- `appointment-service`: stores appointments and caches patient data from Kafka events
+- `analytics-service`: consumes patient events for analytics/logging
+- `api-gateway`: entry point for auth and patient APIs, with JWT validation and rate limiting
+- `integration-tests`: Rest Assured tests covering login, protected routes, and rate limiting
+- `infrastructure`: AWS CDK-related module
+- `monitoring`: Prometheus configuration
 
-### Core Services
+## Highlights
 
-| Service                 | Port                     | Java Version | Description                                        |
-| ----------------------- | ------------------------ | ------------ | -------------------------------------------------- |
-| **Patient Service**     | 4000                     | 17           | Patient CRUD operations, caching, event publishing |
-| **Auth Service**        | 4005                     | 17           | JWT authentication and user management             |
-| **Appointment Service** | -                        | 21           | Appointment scheduling and management              |
-| **Billing Service**     | 4001 (HTTP), 9001 (gRPC) | 17           | Billing account management via gRPC                |
-| **Analytics Service**   | 4002                     | 17           | Event analytics and reporting                      |
-| **API Gateway**         | 4004                     | 17           | Centralized routing and security                   |
+- End-to-end auth flow through an API gateway using JWT validation and route-level protection
+- Event-driven patient lifecycle with Kafka consumers in multiple downstream services
+- Mixed service-to-service communication using both REST and gRPC
+- Local developer workflow with Docker-backed infrastructure plus background service scripts
+- Independent Maven modules with wrapper support for reproducible setup in each service
+- Integration tests covering login, protected endpoints, and gateway rate limiting
 
-## 🛠️ Technology Stack
+## Tech Stack
 
-### Backend Framework
+- Java 21 runtime tested locally
+- Spring Boot
+- Spring Data JPA
+- Spring Cloud Gateway
+- Spring Security + JWT
+- Kafka
+- gRPC + Protocol Buffers
+- Redis
+- PostgreSQL
+- H2
+- Docker Compose
+- Maven Wrapper
 
-- **Spring Boot** 3.5.4/3.4.5
-- **Spring Cloud Gateway** 2025.0.0
-- **Spring Data JPA** with Hibernate
-- **Spring Security** with JWT
-- **Spring Kafka** for event streaming
-- **Spring Boot Actuator** for monitoring
+## Repository Layout
 
-### Programming Languages
-
-- **Java 17** (most services)
-- **Java 21** (appointment service)
-
-### Build & Dependency Management
-
-- **Maven** 3.9.9
-- **Multi-stage Docker builds**
-
-### Database & Persistence
-
-- **PostgreSQL** 17.2 (production)
-- **H2 Database** (development/testing)
-- **Spring Data JPA** with Hibernate
-- **Redis** for caching and rate limiting
-
-### Communication Protocols
-
-- **REST APIs** (JSON over HTTP)
-- **gRPC** with Protocol Buffers
-- **Apache Kafka** for event streaming
-
-### Message Brokers & Events
-
-- **Apache Kafka** 2.8.0
-- **Protocol Buffers** 4.29.1
-- **Event-driven architecture**
-
-### Caching & Performance
-
-- **Redis** cluster
-- **Spring Boot Cache**
-- **Circuit Breaker** (Resilience4j 2.3.0)
-
-### Security & Authentication
-
-- **JWT (JSON Web Tokens)**
-- **Spring Security**
-- **Rate Limiting** with Redis
-
-### API Documentation
-
-- **OpenAPI 3.0** (Swagger)
-- **SpringDoc OpenAPI** 2.6.0
-
-### Monitoring & Observability
-
-- **Prometheus** metrics
-- **Micrometer** registry
-- **Spring Boot Actuator**
-- **Health checks** and monitoring endpoints
-
-### Infrastructure & Cloud
-
-- **AWS CDK** 2.178.1
-- **AWS ECS Fargate**
-- **AWS RDS PostgreSQL**
-- **AWS ElastiCache Redis**
-- **AWS MSK (Managed Kafka)**
-- **AWS VPC** with multi-AZ setup
-- **AWS Application Load Balancer**
-- **AWS CloudMap** for service discovery
-
-### Containerization
-
-- **Docker** with multi-stage builds
-- **OpenJDK 21** runtime
-- **Maven 3.9.9** build environment
-
-### Testing
-
-- **JUnit 5** 5.11.4
-- **Spring Boot Test**
-- **REST Assured** 5.3.0 for integration testing
-- **TestContainers** support
-
-### Development Tools
-
-- **Spring Boot DevTools**
-- **H2 Console** for development
-- **LocalStack** for local AWS emulation
-
-## 📡 Communication Patterns
-
-### Synchronous Communication
-
-- **REST APIs**: Service-to-service HTTP communication
-- **gRPC**: High-performance RPC calls (Patient ↔ Billing services)
-
-### Asynchronous Communication
-
-- **Kafka Events**:
-  - Patient events: `patient-service` → `analytics-service`
-  - Billing events: `patient-service` → `billing-service`
-
-## 🏛️ Infrastructure Components
-
-### AWS Resources (via CDK)
-
-- **VPC**: Multi-AZ setup with public/private subnets
-- **ECS Cluster**: Fargate services for all microservices
-- **RDS**: Dedicated PostgreSQL instances per service
-- **ElastiCache**: Redis cluster for caching and rate limiting
-- **MSK**: Managed Kafka cluster for event streaming
-- **Service Discovery**: CloudMap namespace (`patient-management.local`)
-- **Load Balancer**: Public-facing ALB for API Gateway
-- **Security Groups**: Network-level security controls
-
-### Local Development
-
-- **LocalStack**: AWS service emulation
-- **Docker Compose**: Local service orchestration
-- **H2 Database**: In-memory database option
-
-## 📊 Monitoring & Observability
-
-- **Metrics Collection**: Micrometer + Prometheus
-- **Health Monitoring**: Database and service health checks
-- **Structured Logging**: AWS CloudWatch log groups
-- **Performance Metrics**: Response times, throughput, error rates
-- **Circuit Breaker Status**: Resilience4j metrics
-
-## 🧪 Testing Strategy
-
-- **Unit Tests**: JUnit 5 with Spring Boot Test
-- **Integration Tests**: REST Assured for API testing
-- **API Testing**: HTTP request files for manual testing
-- **gRPC Testing**: HTTP-based gRPC testing
-- **Contract Testing**: Service interface validation
-
-## 🔄 Data Flow Examples
-
-### Patient Creation Flow
-
-1. **REST API** → API Gateway (JWT validation)
-2. **API Gateway** → Patient Service
-3. **Patient Service** → PostgreSQL (persistence)
-4. **Patient Service** → Redis (caching)
-5. **Patient Service** → Kafka (patient events)
-6. **Patient Service** → Billing Service (gRPC)
-7. **Analytics Service** ← Kafka (event consumption)
-
-### Authentication Flow
-
-1. **Login Request** → Auth Service
-2. **Auth Service** → PostgreSQL (user validation)
-3. **Auth Service** → JWT token generation
-4. **API Requests** → API Gateway (JWT validation)
-5. **API Gateway** → Target Service
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Java 17+ and 21
-- Maven 3.9+
-- Docker
-- AWS CLI (for production deployment)
-- LocalStack (for local development)
-
-### Local Development
-
-```bash
-# Clone the repository
-git clone https://github.com/aryan2574/patient-management.git
-cd patient-management
-
-# Start LocalStack services
-cd infrastructure
-./localstack-deploy.sh
-
-# Build and run services
-cd ../patient-service
-mvn clean package
-docker build -t patient-service .
-docker run -p 4000:4000 patient-service
-
-# Similar process for other services...
+```text
+CareFlow/
+├── analytics-service/
+├── api-gateway/
+├── api-requests/
+├── appointment-service/
+├── auth-service/
+├── billing-service/
+├── grpc-requests/
+├── infrastructure/
+├── integration-tests/
+├── monitoring/
+├── patient-service/
+├── docker-compose.local.yml
+├── gateway-local.yml
+└── scripts/
 ```
 
-### API Testing
+## Local Architecture
 
-Use the provided HTTP request files in `api-requests/` directory:
+### Service Ports
+
+| Component | Port | Notes |
+| --- | --- | --- |
+| `patient-service` | `4000` | REST API |
+| `billing-service` | `4001` | Internal HTTP app port |
+| `api-gateway` | `4004` | Main entry point for client requests |
+| `auth-service` | `4005` | Login and token validation |
+| `appointment-service` | `4006` | Appointment queries |
+| `billing-service` gRPC | `9001` | Used by `patient-service` |
+| Redis | `6379` | Used by gateway rate limiting |
+| Kafka | `9092` | Local event bus |
+| PostgreSQL | `5433` | Used by `appointment-service` locally |
+
+### Main Request Flow
+
+1. Client logs in through `api-gateway` at `POST /auth/login`.
+2. `auth-service` returns a JWT token.
+3. Protected patient requests go through `api-gateway`.
+4. Gateway validates the JWT by calling `auth-service`.
+5. `patient-service` handles CRUD operations.
+6. `patient-service` publishes patient events to Kafka and calls `billing-service` over gRPC.
+7. `appointment-service` and `analytics-service` consume patient events from Kafka.
+
+## Prerequisites
+
+Install these before running locally:
+
+- Git
+- Docker Desktop
+- JDK 21
+
+You do not need a separate Maven installation if you use each module's `./mvnw`.
+
+## Build
+
+Because this repository does not use a root aggregator `pom.xml`, build each module separately.
+
+```bash
+cd auth-service && ./mvnw -DskipTests package
+cd ../patient-service && ./mvnw -DskipTests package
+cd ../billing-service && ./mvnw -DskipTests package
+cd ../analytics-service && ./mvnw -DskipTests package
+cd ../appointment-service && ./mvnw -DskipTests package
+cd ../api-gateway && ./mvnw -DskipTests package
+cd ..
+```
+
+The local startup script runs the built JARs from each module's `target/` directory, so this packaging step is required before `scripts/start-local.sh`.
+
+## Run Locally
+
+### Start the stack
+
+```bash
+bash scripts/start-local.sh
+```
+
+This script:
+
+- starts Redis, Kafka, and PostgreSQL via `docker-compose.local.yml`
+- starts the Spring Boot services in the background
+- writes logs into `logs/`
+- stores process IDs in `.pids/`
+
+### Stop the stack
+
+```bash
+bash scripts/stop-local.sh
+```
+
+To also stop Docker infrastructure:
+
+```bash
+docker compose -f docker-compose.local.yml down
+```
+
+## Local Configuration Notes
+
+- `auth-service` is started with the `local` profile by `scripts/start-local.sh`
+- a local demo login is seeded for integration testing in the `local` profile
+- `patient-service` runs locally with H2
+- `appointment-service` runs locally with PostgreSQL on port `5433`
+- `api-gateway` uses `gateway-local.yml` for localhost routing
+
+## Testing
+
+### Service-level tests
+
+Run tests inside any module:
+
+```bash
+cd appointment-service
+./mvnw test
+```
+
+```bash
+cd api-gateway
+./mvnw test
+```
+
+### Integration tests
+
+Start the local stack first, then run:
+
+```bash
+cd integration-tests
+./mvnw test
+```
+
+The integration tests expect:
+
+- `api-gateway` on `localhost:4004`
+- a working local auth flow
+- the demo local test user to be available
+
+## API and Request Samples
+
+Example request files are included for local manual testing:
 
 - `api-requests/auth-service/login.http`
+- `api-requests/auth-service/validate.http`
+- `api-requests/patient-service/get-patients.http`
 - `api-requests/patient-service/create-patient.http`
 - `grpc-requests/billing-service/create-billing-account.http`
 
-## 🎯 Key Features
+## API Docs
 
-- **Microservices Architecture**: Clear service boundaries and responsibilities
-- **Event-Driven Design**: Loose coupling via Kafka events
-- **Cloud-Native**: AWS CDK infrastructure as code
-- **Resilient**: Circuit breakers, retry mechanisms, and fallbacks
-- **Observable**: Comprehensive monitoring and metrics
-- **Secure**: JWT authentication and rate limiting
-- **Scalable**: Containerized services with load balancing
-- **API-First**: RESTful APIs with OpenAPI documentation
+Useful local endpoints:
 
-## 🔮 Future Enhancements
+- Gateway entrypoint: `http://localhost:4004`
+- Auth API docs route: `http://localhost:4004/api-docs/auth`
+- Patient API docs route: `http://localhost:4004/api-docs/patients`
 
-- **Service Mesh**: Istio/Linkerd integration
-- **Distributed Tracing**: Jaeger/Zipkin
-- **Centralized Configuration**: Spring Cloud Config
-- **API Versioning**: Explicit versioning strategy
-- **Database Migrations**: Flyway/Liquibase
-- **Advanced Security**: OAuth2/OIDC integration
-- **Contract Testing**: Pact integration
-- **Chaos Engineering**: Fault injection testing
+## Monitoring
 
-## 📚 Additional Resources
+Prometheus config is available under `monitoring/`.
 
-- **API Documentation**: Available at `/api-docs/{service}` endpoints
-- **Health Checks**: `/actuator/health` endpoints
-- **Metrics**: `/actuator/prometheus` endpoints
-- **Service Discovery**: CloudMap namespace configuration
+- `monitoring/prometheus.yml`: local target setup
+- `monitoring/prometheus-prod.yml`: production-style target example
+
+`patient-service` exposes Prometheus metrics through Spring Actuator.
+
+## Troubleshooting
+
+- If `start-local.sh` fails, confirm the service JARs already exist in each module's `target/` directory.
+- If integration tests return `401`, restart the stack and verify `auth-service` is running under the `local` profile.
+- If ports are already occupied, run `bash scripts/stop-local.sh` and retry.
+- If Docker services are not available, make sure Docker Desktop is running.
+
+
