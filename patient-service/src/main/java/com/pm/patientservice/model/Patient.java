@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -18,8 +19,10 @@ public class Patient {
 
     @NotNull
     @Email
-    @Column(unique = true)
     private String email;
+
+    @Column(unique = true)
+    private String activeEmail;
 
     @NotNull
     private String address;
@@ -29,6 +32,11 @@ public class Patient {
 
     @NotNull
     private LocalDate registeredDate;
+
+    @Column(nullable = false)
+    private boolean deleted = false;
+
+    private LocalDateTime deletedAt;
 
     public UUID getId() {
         return id;
@@ -54,6 +62,14 @@ public class Patient {
         this.email = email;
     }
 
+    public String getActiveEmail() {
+        return activeEmail;
+    }
+
+    public void setActiveEmail(String activeEmail) {
+        this.activeEmail = activeEmail;
+    }
+
     public @NotNull String getAddress() {
         return address;
     }
@@ -76,5 +92,21 @@ public class Patient {
 
     public void setRegisteredDate(@NotNull LocalDate registeredDate) {
         this.registeredDate = registeredDate;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
+    }
+
+    public LocalDateTime getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(LocalDateTime deletedAt) {
+        this.deletedAt = deletedAt;
     }
 }
