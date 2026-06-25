@@ -28,6 +28,26 @@ WHERE active_email IS NULL
 CREATE UNIQUE INDEX IF NOT EXISTS uk_patient_active_email
     ON patient (active_email);
 
+CREATE TABLE IF NOT EXISTS kafka_outbox_event
+(
+    id              VARCHAR(36) PRIMARY KEY,
+    topic           VARCHAR(255)                NOT NULL,
+    event_type      VARCHAR(128)                NOT NULL,
+    aggregate_id    VARCHAR(64)                 NOT NULL,
+    payload         BLOB                        NOT NULL,
+    status          VARCHAR(32)                 NOT NULL,
+    attempt_count   INTEGER                     NOT NULL DEFAULT 0,
+    last_error      CLOB,
+    next_attempt_at TIMESTAMP                   NOT NULL,
+    last_attempt_at TIMESTAMP,
+    completed_at    TIMESTAMP,
+    created_at      TIMESTAMP                   NOT NULL,
+    updated_at      TIMESTAMP                   NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_kafka_outbox_retry
+    ON kafka_outbox_event (status, next_attempt_at);
+
 -- Insert well-known UUIDs for specific patients
 INSERT INTO patient (id, name, email, active_email, address, date_of_birth, registered_date)
 SELECT '123e4567-e89b-12d3-a456-426614174000',
