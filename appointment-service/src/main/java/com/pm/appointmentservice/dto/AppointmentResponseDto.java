@@ -1,5 +1,6 @@
 package com.pm.appointmentservice.dto;
 
+import com.pm.appointmentservice.entity.AppointmentStatus;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -11,19 +12,22 @@ public class AppointmentResponseDto {
   private LocalDateTime startTime;
   private LocalDateTime endTime;
   private String reason;
-  private Long version; // ➡️ Added version for optimistic locking
+  private AppointmentStatus status;
+  private Long version;
 
 
   public AppointmentResponseDto() {}
 
   public AppointmentResponseDto(UUID id, UUID patientId, String patientName,
-      LocalDateTime startTime, LocalDateTime endTime, String reason, Long version) {
+      LocalDateTime startTime, LocalDateTime endTime, String reason, AppointmentStatus status,
+      Long version) {
     this.id = id;
     this.patientId = patientId;
     this.patientName = patientName;
     this.startTime = startTime;
     this.endTime = endTime;
     this.reason = reason;
+    this.status = status;
     this.version = version;
   }
 
@@ -73,6 +77,14 @@ public class AppointmentResponseDto {
 
   public void setReason(String reason) {
     this.reason = reason;
+  }
+
+  public AppointmentStatus getStatus() {
+    return status;
+  }
+
+  public void setStatus(AppointmentStatus status) {
+    this.status = status;
   }
 
   public Long getVersion() {

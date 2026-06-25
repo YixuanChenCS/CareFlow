@@ -3,9 +3,10 @@ package com.pm.appointmentservice.entity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "cached_patient")
@@ -14,6 +15,7 @@ public class CachedPatient {
     private UUID id;
     private String fullName;
     private String email;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
     private Instant updatedAt;
 
     public UUID getId() {

@@ -1,15 +1,15 @@
 package com.pm.appointmentservice.dto;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
-
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public class AppointmentRequestDto {
+public class UpdateAppointmentRequestDto {
 
     @NotNull(message = "patientId is required")
     private UUID patientId;
@@ -26,15 +26,15 @@ public class AppointmentRequestDto {
     @Size(max = 255, message = "reason must be 255 characters or less")
     private String reason;
 
-    private Long version = 0L;
+    private String notes;
 
-    public AppointmentRequestDto() {}
+    @NotNull(message = "version is required")
+    @PositiveOrZero(message = "version must be zero or greater")
+    private Long version;
 
-    public AppointmentRequestDto(UUID patientId, LocalDateTime startTime, LocalDateTime endTime, String reason, Instant updatedAt) {
-        this.patientId = patientId;
-        this.startTime = startTime;
-        this.endTime = endTime;
-        this.reason = reason;
+    @AssertTrue(message = "endTime must be after startTime")
+    public boolean isTimeRangeValid() {
+        return startTime == null || endTime == null || endTime.isAfter(startTime);
     }
 
     public UUID getPatientId() {
@@ -67,6 +67,14 @@ public class AppointmentRequestDto {
 
     public void setReason(String reason) {
         this.reason = reason;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
     }
 
     public Long getVersion() {

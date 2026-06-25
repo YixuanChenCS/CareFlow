@@ -1,0 +1,13 @@
+### Create an appointment through the gateway
+POST http://localhost:4004/api/appointments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "patientId": "123e4567-e89b-12d3-a456-426614174000",
+  "startTime": "2030-07-01T10:00:00",
+  "endTime": "2030-07-01T10:30:00",
+  "reason": "Annual wellness check",
+  "notes": "Patient requested morning slot",
+  "version": 0
+}

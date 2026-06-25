@@ -39,6 +39,7 @@ public class BillingServiceGrpcClient {
         BillingRequest request = BillingRequest.newBuilder()
                 .setPatientId(patientId)
                 .setName(name)
+                .setEmail(email)
                 .build();
 
         BillingResponse response = blockingStub.createBillingAccount(request);

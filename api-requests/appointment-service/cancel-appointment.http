@@ -1,0 +1,9 @@
+### Cancel an appointment through the gateway
+POST http://localhost:4004/api/appointments/11111111-1111-1111-1111-111111111111/cancel
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "notes": "Patient cancelled by phone",
+  "version": 0
+}
