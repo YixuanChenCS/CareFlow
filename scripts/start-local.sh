@@ -19,7 +19,18 @@ ENV
 fi
 
 echo "Starting infrastructure..."
-docker compose -f docker-compose.local.yml up -d
+PROXY_BINARY="${CAREFLOW_PROXY_BINARY:-$ROOT/network-proxy/build/careflow-proxy}"
+if [ ! -x "$PROXY_BINARY" ]; then
+  echo "Build the C++ proxy first (see README.md). Missing executable: $PROXY_BINARY" >&2
+  exit 1
+fi
+docker compose -f docker-compose.local.yml up -d --wait
+ANALYTICS_PROFILE=default
+if [ "${CAREFLOW_PUBSUB_ENABLED:-false}" = "true" ]; then
+  docker compose -f docker-compose.local.yml --profile pubsub up -d pubsub-emulator
+  python3 scripts/init-pubsub-emulator.py
+  ANALYTICS_PROFILE=pubsub
+fi
 
 start_service() {
   name="$1"
@@ -40,29 +51,29 @@ start_service() {
 }
 
 start_service billing-service \
+  SPRING_PROFILES_ACTIVE=postgres \
   SPRING_KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
   java -jar billing-service/target/billing-service-0.0.1-SNAPSHOT.jar
 
+start_service billing-proxy "$PROXY_BINARY" 9000 127.0.0.1:9001
+
 start_service auth-service \
-  SPRING_PROFILES_ACTIVE=local \
+  SPRING_PROFILES_ACTIVE=local,postgres \
+  SPRING_SQL_INIT_MODE=always \
   JWT_SECRET="$JWT_SECRET" \
   java -jar auth-service/target/auth-service-0.0.1-SNAPSHOT.jar \
   --jwt.secret="$JWT_SECRET"
 
 start_service patient-service \
-  SPRING_DATASOURCE_URL=jdbc:h2:mem:patientdb \
-  SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.h2.Driver \
-  SPRING_DATASOURCE_USERNAME=sa \
-  SPRING_DATASOURCE_PASSWORD= \
-  SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.H2Dialect \
-  SPRING_JPA_HIBERNATE_DDL_AUTO=update \
-  SPRING_SQL_INIT_MODE=always \
+  SPRING_PROFILES_ACTIVE=postgres \
   SPRING_KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
   BILLING_SERVICE_ADDRESS=localhost \
-  BILLING_SERVICE_GRPC_PORT=9001 \
+  BILLING_SERVICE_GRPC_PORT=9000 \
   java -jar patient-service/target/patient-service-0.0.1-SNAPSHOT.jar
 
 start_service analytics-service \
+  SPRING_PROFILES_ACTIVE="$ANALYTICS_PROFILE" \
+  PUBSUB_EMULATOR_HOST="${PUBSUB_EMULATOR_HOST:-localhost:8085}" \
   SPRING_KAFKA_BOOTSTRAP_SERVERS=localhost:9092 \
   java -jar analytics-service/target/analytics-service-0.0.1-SNAPSHOT.jar
 

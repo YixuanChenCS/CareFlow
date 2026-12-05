@@ -1,0 +1,792 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: careflow
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: analytics
+automountServiceAccountToken: true
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+data:
+  01-databases.sql: 'CREATE DATABASE careflow_auth;
+
+    CREATE DATABASE careflow_patient;
+
+    CREATE DATABASE careflow_billing;
+
+    CREATE DATABASE careflow_appointment;'
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:16-alpine
+        ports:
+        - containerPort: 5432
+        env:
+        - name: POSTGRES_USER
+          value: careflow
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: careflow-secrets
+              key: database-password
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket:
+            port: 5432
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 5432
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 5432
+          periodSeconds: 15
+          failureThreshold: 3
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+        - name: init
+          mountPath: /docker-entrypoint-initdb.d
+      volumes:
+      - name: init
+        configMap:
+          name: postgres-init
+  serviceName: postgres
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+  - port: 5432
+    targetPort: 5432
+  clusterIP: None
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        ports:
+        - containerPort: 6379
+        env: []
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket:
+            port: 6379
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 6379
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 6379
+          periodSeconds: 15
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector:
+    app: redis
+  ports:
+  - port: 6379
+    targetPort: 6379
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka
+  template:
+    metadata:
+      labels:
+        app: kafka
+    spec:
+      containers:
+      - name: kafka
+        image: apache/kafka:3.9.0
+        ports:
+        - containerPort: 9092
+        env:
+        - name: KAFKA_NODE_ID
+          value: '1'
+        - name: KAFKA_PROCESS_ROLES
+          value: broker,controller
+        - name: KAFKA_LISTENERS
+          value: PLAINTEXT://:9092,CONTROLLER://:9093
+        - name: KAFKA_ADVERTISED_LISTENERS
+          value: PLAINTEXT://kafka:9092
+        - name: KAFKA_CONTROLLER_LISTENER_NAMES
+          value: CONTROLLER
+        - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+          value: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+        - name: KAFKA_CONTROLLER_QUORUM_VOTERS
+          value: 1@kafka-0.kafka:9093
+        - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+          value: '1'
+        - name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
+          value: '1'
+        - name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
+          value: '1'
+        - name: KAFKA_LOG_DIRS
+          value: /var/lib/kafka/data
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket:
+            port: 9092
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 9092
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 9092
+          periodSeconds: 15
+          failureThreshold: 3
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/kafka/data
+      securityContext:
+        fsGroup: 1000
+  serviceName: kafka
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+spec:
+  selector:
+    app: kafka
+  ports:
+  - port: 9092
+    targetPort: 9092
+  clusterIP: None
+  publishNotReadyAddresses: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      containers:
+      - name: auth-service
+        image: careflow/auth-service:latest
+        ports:
+        - containerPort: 4005
+        env:
+        - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+          value: kafka:9092
+        - name: SPRING_DATA_REDIS_HOST
+          value: redis
+        - name: JAVA_TOOL_OPTIONS
+          value: -XX:MaxRAMPercentage=70.0
+        - name: SERVER_PORT
+          value: '4005'
+        - name: SPRING_PROFILES_ACTIVE
+          value: postgres
+        - name: SPRING_DATASOURCE_URL
+          value: jdbc:postgresql://postgres:5432/careflow_auth
+        - name: SPRING_DATASOURCE_USERNAME
+          value: careflow
+        - name: SPRING_SQL_INIT_MODE
+          value: never
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: careflow-secrets
+              key: database-password
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: careflow-secrets
+              key: jwt-secret
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket:
+            port: 4005
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 4005
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 4005
+          periodSeconds: 15
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+spec:
+  selector:
+    app: auth-service
+  ports:
+  - port: 4005
+    targetPort: 4005
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: patient-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: patient-service
+  template:
+    metadata:
+      labels:
+        app: patient-service
+    spec:
+      containers:
+      - name: patient-service
+        image: careflow/patient-service:latest
+        ports:
+        - containerPort: 4000
+        env:
+        - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+          value: kafka:9092
+        - name: SPRING_DATA_REDIS_HOST
+          value: redis
+        - name: JAVA_TOOL_OPTIONS
+          value: -XX:MaxRAMPercentage=70.0
+        - name: SERVER_PORT
+          value: '4000'
+        - name: SPRING_PROFILES_ACTIVE
+          value: postgres
+        - name: SPRING_DATASOURCE_URL
+          value: jdbc:postgresql://postgres:5432/careflow_patient
+        - name: SPRING_DATASOURCE_USERNAME
+          value: careflow
+        - name: SPRING_SQL_INIT_MODE
+          value: never
+        - name: BILLING_SERVICE_ADDRESS
+          value: billing-proxy
+        - name: BILLING_SERVICE_GRPC_PORT
+          value: '9000'
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: careflow-secrets
+              key: database-password
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket:
+            port: 4000
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 4000
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 4000
+          periodSeconds: 15
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: patient-service
+spec:
+  selector:
+    app: patient-service
+  ports:
+  - port: 4000
+    targetPort: 4000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: billing-service
+  template:
+    metadata:
+      labels:
+        app: billing-service
+    spec:
+      containers:
+      - name: billing-service
+        image: careflow/billing-service:latest
+        ports:
+        - containerPort: 4001
+        - containerPort: 9001
+        env:
+        - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+          value: kafka:9092
+        - name: SPRING_DATA_REDIS_HOST
+          value: redis
+        - name: JAVA_TOOL_OPTIONS
+          value: -XX:MaxRAMPercentage=70.0
+        - name: SERVER_PORT
+          value: '4001'
+        - name: SPRING_PROFILES_ACTIVE
+          value: postgres
+        - name: SPRING_DATASOURCE_URL
+          value: jdbc:postgresql://postgres:5432/careflow_billing
+        - name: SPRING_DATASOURCE_USERNAME
+          value: careflow
+        - name: SPRING_SQL_INIT_MODE
+          value: never
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: careflow-secrets
+              key: database-password
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket:
+            port: 9001
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 9001
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 4001
+          periodSeconds: 15
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-service
+spec:
+  selector:
+    app: billing-service
+  ports:
+  - name: http
+    port: 4001
+    targetPort: 4001
+  - name: grpc
+    port: 9001
+    targetPort: 9001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: appointment-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: appointment-service
+  template:
+    metadata:
+      labels:
+        app: appointment-service
+    spec:
+      containers:
+      - name: appointment-service
+        image: careflow/appointment-service:latest
+        ports:
+        - containerPort: 4006
+        env:
+        - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+          value: kafka:9092
+        - name: SPRING_DATA_REDIS_HOST
+          value: redis
+        - name: JAVA_TOOL_OPTIONS
+          value: -XX:MaxRAMPercentage=70.0
+        - name: SERVER_PORT
+          value: '4006'
+        - name: SPRING_PROFILES_ACTIVE
+          value: postgres
+        - name: SPRING_DATASOURCE_URL
+          value: jdbc:postgresql://postgres:5432/careflow_appointment
+        - name: SPRING_DATASOURCE_USERNAME
+          value: careflow
+        - name: SPRING_SQL_INIT_MODE
+          value: never
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: careflow-secrets
+              key: database-password
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket:
+            port: 4006
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 4006
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 4006
+          periodSeconds: 15
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: appointment-service
+spec:
+  selector:
+    app: appointment-service
+  ports:
+  - port: 4006
+    targetPort: 4006
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: analytics-service
+  template:
+    metadata:
+      labels:
+        app: analytics-service
+    spec:
+      containers:
+      - name: analytics-service
+        image: careflow/analytics-service:latest
+        ports:
+        - containerPort: 4002
+        env:
+        - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+          value: kafka:9092
+        - name: SPRING_DATA_REDIS_HOST
+          value: redis
+        - name: JAVA_TOOL_OPTIONS
+          value: -XX:MaxRAMPercentage=70.0
+        - name: SERVER_PORT
+          value: '4002'
+        - name: SPRING_PROFILES_ACTIVE
+          value: pubsub
+        - name: GOOGLE_CLOUD_PROJECT
+          value: REPLACE_PROJECT_ID
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket:
+            port: 4002
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 4002
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 4002
+          periodSeconds: 15
+          failureThreshold: 3
+      serviceAccountName: analytics
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics-service
+spec:
+  selector:
+    app: analytics-service
+  ports:
+  - port: 4002
+    targetPort: 4002
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+      - name: api-gateway
+        image: careflow/api-gateway:latest
+        ports:
+        - containerPort: 4004
+        env:
+        - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+          value: kafka:9092
+        - name: SPRING_DATA_REDIS_HOST
+          value: redis
+        - name: JAVA_TOOL_OPTIONS
+          value: -XX:MaxRAMPercentage=70.0
+        - name: SERVER_PORT
+          value: '4004'
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket:
+            port: 4004
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 4004
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 4004
+          periodSeconds: 15
+          failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  annotations:
+    networking.gke.io/load-balancer-type: Internal
+spec:
+  selector:
+    app: api-gateway
+  ports:
+  - port: 4004
+    targetPort: 4004
+  type: LoadBalancer
+  loadBalancerIP: 10.20.0.20
+  externalTrafficPolicy: Local
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing-proxy
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: billing-proxy
+  template:
+    metadata:
+      labels:
+        app: billing-proxy
+    spec:
+      containers:
+      - name: billing-proxy
+        image: careflow/network-proxy:latest
+        ports:
+        - containerPort: 9000
+        env: []
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 768Mi
+        startupProbe:
+          tcpSocket:
+            port: 9000
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 9000
+          periodSeconds: 5
+        livenessProbe:
+          tcpSocket:
+            port: 9000
+          periodSeconds: 15
+          failureThreshold: 3
+        args:
+        - '9000'
+        - billing-service:9001
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing-proxy
+spec:
+  selector:
+    app: billing-proxy
+  ports:
+  - port: 9000
+    targetPort: 9000
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api-gateway
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api-gateway
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 60
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: patient-service
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: patient-service
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 60
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 120

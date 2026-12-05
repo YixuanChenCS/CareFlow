@@ -32,3 +32,11 @@ patient-management.iml
 logs/
 .pids/
 .env.local
+/network-proxy/build/
+__pycache__/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+/deploy/rendered/

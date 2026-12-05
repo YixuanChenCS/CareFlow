@@ -8,6 +8,8 @@ import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import jakarta.annotation.PreDestroy;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +20,7 @@ public class BillingServiceGrpcClient {
     private static final Logger log = LoggerFactory.getLogger(BillingServiceGrpcClient.class);
     private final BillingServiceGrpc.BillingServiceBlockingStub blockingStub;
     private final KafkaProducer kafkaProducer;
+    private final ManagedChannel channel;
 
     public BillingServiceGrpcClient(@Value("${billing.service.address:localhost}") String serverAddress,
                                     @Value("${billing.service.grpc.port:9001}") int serverPort,
@@ -25,7 +28,7 @@ public class BillingServiceGrpcClient {
 
         log.info("Connecting to Billing Service GRPC service at {}:{}", serverAddress, serverPort);
 
-        ManagedChannel channel = ManagedChannelBuilder.forAddress(serverAddress, serverPort)
+        channel = ManagedChannelBuilder.forAddress(serverAddress, serverPort)
                 .usePlaintext()
                 .build();
 
@@ -42,7 +45,7 @@ public class BillingServiceGrpcClient {
                 .setEmail(email)
                 .build();
 
-        BillingResponse response = blockingStub.createBillingAccount(request);
+        BillingResponse response = blockingStub.withDeadlineAfter(5, TimeUnit.SECONDS).createBillingAccount(request);
 
         log.info("Received response from billing service via GRPC: {}", response);
         return response;
@@ -57,6 +60,11 @@ public class BillingServiceGrpcClient {
                 .setAccountId("")
                 .setStatus("PENDING")
                 .build();
+    }
+
+    @PreDestroy
+    public void close() {
+        channel.shutdownNow();
     }
 
 }

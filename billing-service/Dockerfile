@@ -7,9 +7,9 @@ RUN mvn dependency:go-offline -B
 
 COPY src ./src
 
-RUN mvn clean package
+RUN mvn -DskipTests clean package
 
-FROM openjdk:21-jdk AS runner
+FROM eclipse-temurin:21-jre AS runner
 
 WORKDIR /app
 

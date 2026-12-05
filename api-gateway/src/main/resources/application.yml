@@ -37,6 +37,14 @@ spring:
                 - StripPrefix=1
                 - JwtValidation
 
+            - id: appointment-service-route
+              uri: http://appointment-service:4006
+              predicates:
+                - Path=/api/appointments/**
+              filters:
+                - StripPrefix=1
+                - JwtValidation
+
             - id: api-docs-patient-route
               uri: http://patient-service:4000
               predicates:
